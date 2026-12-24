@@ -63,7 +63,7 @@
       .no-print { display: none !important; }
     }
   
-    /* v19 + v26.4 RBAC Read-Only & Offline Hardening */
+    /* v19 + v26.5 RBAC Read-Only & Offline Hardening */
     body.role-readonly .write-only-btn,
     body.role-readonly #btn-reset-data,
     body.role-readonly #btn-toggle-confirm,
@@ -90,13 +90,18 @@
     body.role-readonly button[onclick*="openTramitesSocioModal"],
     body.role-readonly button[onclick*="openTraspasoLoteModal"],
     body.role-readonly button[onclick*="printCartaCobranza"],
+    body.role-readonly button[onclick*="openShareModal"],
+    body.role-readonly button[onclick*="openSubsanacionDjFromSelected"],
+    body.role-readonly #gastos-subsanar-bar,
+    body.role-readonly #gasto-select-all,
+    body.role-readonly input[data-gasto-chk],
     body.role-socio-portal #btn-arqueo-caja,
     body.role-socio-portal button[onclick*="openArqueoCajaModal"] {
       display: none !important;
     }
     #readonly-banner { display: none; }
     body.role-readonly #readonly-banner { display: flex; }
-    /* v26.4 Scroll nativo fluido con rueda de mouse en PC + blindaje móvil */
+    /* v26.5 Scroll nativo fluido con rueda de mouse en PC + blindaje móvil */
     html { overflow-y: auto; }
     body { overflow-x: clip; overflow-y: visible; }
     #app-shell { overflow: visible; }
@@ -130,7 +135,7 @@
     body.easy-read table th, body.easy-read table td { padding-top: 0.7rem !important; padding-bottom: 0.7rem !important; }
     body.easy-read #btn-easy-read { background: #0f172a !important; color: #ffffff !important; border-color: #0f172a !important; }
 
-    /* v26.4 Login Gate: Degradado atmosférico institucional y tarjeta elevada */
+    /* v26.5 Login Gate: Degradado atmosférico institucional y tarjeta elevada */
     #auth-gate-screen {
       background:
         radial-gradient(circle at 18% 18%, rgba(16, 185, 129, 0.28), transparent 44%),
@@ -161,7 +166,7 @@
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
 
-  <!-- Pantalla de Acceso Principal v26.4 (Portal Socios con Degradado Institucional) -->
+  <!-- Pantalla de Acceso Principal v26.5 (Portal Socios con Degradado Institucional) -->
   <div id="auth-gate-screen" class="fixed inset-0 z-40 flex items-center justify-center p-4 overflow-y-auto no-print">
     <div class="gate-card-anim w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl overflow-hidden my-auto">
       <div class="gate-hero-header px-6 pt-7 pb-6 text-white text-center relative overflow-hidden">
@@ -280,9 +285,7 @@
           <button id="btn-export-json" type="button" class="sb-action-btn w-full inline-flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition" title="Descargar Respaldo JSON">
             <i data-lucide="download" class="w-4 h-4 shrink-0"></i> <span class="sb-label truncate">Respaldo JSON</span>
           </button>
-          <button id="btn-reset-data" type="button" class="sb-action-btn w-full inline-flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-700 hover:bg-rose-50 transition" title="Restablecer Excel Base">
-            <i data-lucide="rotate-ccw" class="w-4 h-4 shrink-0"></i> <span class="sb-label truncate">Restablecer Excel</span>
-          </button>
+          <!-- Restablecer Excel movido a Zona Crítica protegida con clave dentro de Google Sheets / BD -->
         </div>
       </nav>
     </aside>
@@ -302,6 +305,9 @@
           <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button id="btn-easy-read" type="button" onclick="toggleEasyRead()" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition" title="Activar/Desactivar Modo Lectura Fácil (texto grande)">
               <i data-lucide="type" class="w-3.5 h-3.5 shrink-0"></i> <span class="hidden sm:inline">Lectura Fácil</span><span class="sm:hidden">Aa+</span>
+            </button>
+            <button id="btn-refresh-cloud" type="button" onclick="pullFromGoogleSheetsAuto_({ manual: true, force: true })" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 transition" title="Actualizar datos desde Google Sheets en tiempo real">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5 shrink-0"></i> <span class="hidden md:inline">Actualizar</span>
             </button>
             <button id="btn-open-db" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 transition">
               <span id="gs-status-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
@@ -1040,10 +1046,10 @@
 
     const DEFAULT_TRANSPARENCY_CONFIG = {
       clave: 'LOMAS2026',
-      tabs: ['transparencia', 'micuenta', 'balance', 'gastos'],
-      vistaDetalladaAprobada: false,
+      tabs: ['inicio', 'balance', 'socios', 'transparencia', 'micuenta'],
+      vistaDetalladaAprobada: true,
       appPublicUrl: '',
-      updatedAt: '2026-12-23',
+      updatedAt: '2026-12-24',
       updatedBy: 'desarrollador'
     };
 
@@ -1125,7 +1131,7 @@
         s.transparencyConfig.tabs = ['transparencia', 'micuenta'];
       }
       if (typeof s.transparencyConfig.vistaDetalladaAprobada !== 'boolean') {
-        s.transparencyConfig.vistaDetalladaAprobada = false;
+        s.transparencyConfig.vistaDetalladaAprobada = true;
       }
       if (typeof s.transparencyConfig.appPublicUrl !== 'string') {
         s.transparencyConfig.appPublicUrl = '';
@@ -1192,7 +1198,7 @@
     } catch (e) {}
 
     const TRANSP_BLOCKED_EXEC_TABS = ['tickets', 'dj'];
-    const TRANSP_DETAILED_READONLY_TABS = ['inicio', 'balance', 'socios', 'gastos', 'transparencia', 'micuenta'];
+    const TRANSP_DETAILED_READONLY_TABS = ['inicio', 'balance', 'socios', 'transparencia', 'micuenta'];
 
     function getCurrentUser() {
       if (sessionUsername === '__TRANSPARENCIA__' && transpGuest) {
@@ -3305,9 +3311,14 @@
               </div>
             </td>
             <td class="py-3 px-4 text-right whitespace-nowrap">
-              <button type="button" onclick="openEditGastoModal('${g.id}')" class="px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 mr-1">Editar</button>
-              <button type="button" onclick="openAdjuntosModal('gasto', '${g.id}')" class="px-2.5 py-1 rounded-lg border ${hasFile ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'border-slate-200 text-slate-700 hover:bg-slate-100'} text-[11px] font-semibold mr-1">${hasFile ? `📎 Adjuntos (${adjs.length})` : '+ Adjuntar'}</button>
-              <button type="button" onclick="openShareModal('${g.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100">Reenviar</button>
+              ${isReadOnlyRole()
+                ? (hasFile
+                    ? `<button type="button" onclick="openAdjuntosModal('gasto', '${g.id}')" class="px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[11px] font-semibold">📎 Ver (${adjs.length})</button>`
+                    : '<span class="text-[11px] text-slate-400">Solo lectura</span>')
+                : `<button type="button" onclick="openEditGastoModal('${g.id}')" class="px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 mr-1">Editar</button>
+                   <button type="button" onclick="openAdjuntosModal('gasto', '${g.id}')" class="px-2.5 py-1 rounded-lg border ${hasFile ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'border-slate-200 text-slate-700 hover:bg-slate-100'} text-[11px] font-semibold mr-1">${hasFile ? `📎 Adjuntos (${adjs.length})` : '+ Adjuntar'}</button>
+                   <button type="button" onclick="openShareModal('${g.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100">Reenviar</button>`
+              }
             </td>
           </tr>
         `;
@@ -4302,6 +4313,7 @@
     };
 
     window.openShareModal = function(gastoId) {
+      if (!guardWrite('Reenviar comprobante', 'gastos')) return;
       const g = state.gastos.find(x => x.id === gastoId);
       if (!g) return;
       const resumen = `Asociación de Vivienda Las Lomas de Santa María — Sustento de Gasto\nFecha: ${g.fecha}\nConcepto: ${g.descripcion}\nBeneficiario: ${g.beneficiario}\nMonto: ${fmtMoney(g.monto)}\nEstado: ${g.estadoFirma}\nArchivo: ${g.adjuntoNombre || 'Sin adjunto'}${g.driveFileUrl ? '\nEnlace Drive: ' + g.driveFileUrl : ''}`;
@@ -5144,9 +5156,94 @@
       });
     };
 
+    let _cloudPullInFlight = false;
+    let _sensitiveZoneUnlockedUntil = 0;
+
+    function isSensitiveZoneUnlocked_() {
+      const u = getCurrentUser();
+      return !!(u && u.rol === 'DESARROLLADOR' && Date.now() < _sensitiveZoneUnlockedUntil);
+    }
+
+    window.lockSensitiveZone_ = function() {
+      _sensitiveZoneUnlockedUntil = 0;
+      openDatabaseModal();
+      showToast('Zona Crítica bloqueada nuevamente', 'info');
+    };
+
+    window.pullFromGoogleSheetsAuto_ = async function(opts = {}) {
+      if (_cloudPullInFlight) return { ok: false, skipped: 'in_flight' };
+      if (!gsConfig || !gsConfig.url) return { ok: false, skipped: 'no_url' };
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (opts.manual) showToast('Sin conexión a internet. Mostrando copia local.', 'warn');
+        return { ok: false, skipped: 'offline' };
+      }
+      if (!opts.force && Number(gsConfig.pendingSync || 0) > 0 && !isReadOnlyRole()) {
+        return { ok: false, skipped: 'pending_local_changes' };
+      }
+      _cloudPullInFlight = true;
+      const refBtn = document.getElementById('btn-refresh-cloud');
+      if (refBtn) refBtn.classList.add('opacity-60');
+      try {
+        const sep = gsConfig.url.includes('?') ? '&' : '?';
+        const tokQ = gsConfig.apiToken ? '&token=' + encodeURIComponent(gsConfig.apiToken) : '';
+        const preferPublic = isReadOnlyRole() && !gsConfig.apiToken;
+        let url = gsConfig.url + sep + 'action=' + (preferPublic ? 'load_public' : 'load') + tokQ;
+        let res = await fetch(url);
+        let json = await res.json();
+        // Si action=load pide API_SECRET pero el usuario es socio/lectura, reintentar con load_public
+        if ((!json || !json.ok) && !preferPublic && (json?.authRequired || String(json?.error || '').includes('API_SECRET'))) {
+          res = await fetch(gsConfig.url + sep + 'action=load_public');
+          json = await res.json();
+        }
+        if (json && json.ok && json.state) {
+          const serverVer = Number(json.stateVersion || json.state.stateVersion || 1);
+          const localVer = Number(state.stateVersion || 1);
+          const hasLocalSaved = !!localStorage.getItem(STORAGE_KEY);
+          if (opts.force || !hasLocalSaved || serverVer > localVer) {
+            const prevAudit = Array.isArray(state.auditLog) ? state.auditLog : [];
+            state = sanitizeDataConsistency(json.state);
+            state.stateVersion = serverVer;
+            if (json.publicSnapshot && (!Array.isArray(state.auditLog) || !state.auditLog.length) && prevAudit.length) {
+              state.auditLog = prevAudit;
+            }
+            if (typeof state.confirmEnabled !== 'boolean') state.confirmEnabled = true;
+            if (!state.camposSocio) state.camposSocio = [];
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            gsConfig.lastPull = new Date().toLocaleString('es-PE');
+            if (opts.force && isReadOnlyRole()) gsConfig.pendingSync = 0;
+            saveGsConfig();
+            applyRoleUI();
+            refreshAll();
+            if (opts.manual) showToast(`Datos actualizados desde la nube (v${serverVer})`);
+            return { ok: true, updated: true, serverVersion: serverVer };
+          }
+          gsConfig.lastPull = new Date().toLocaleString('es-PE');
+          saveGsConfig();
+          if (opts.manual) showToast(`Ya tienes la última versión sincronizada (v${localVer})`, 'info');
+          return { ok: true, updated: false, serverVersion: serverVer };
+        } else if (json && json.ok && !json.state) {
+          if (opts.manual) {
+            showToast(isReadOnlyRole()
+              ? 'La base en la nube aún no ha sido inicializada por Tesorería.'
+              : 'Google Sheets aún no tiene copia inicial. Abre Google Sheets / BD → Zona Crítica para inicializar.', 'warn');
+          }
+          return { ok: true, empty: true };
+        } else {
+          if (opts.manual) showToast('No se pudo actualizar: ' + (json?.error || 'Respuesta inválida'), 'warn');
+          return { ok: false, error: json?.error || 'invalid' };
+        }
+      } catch (err) {
+        if (opts.manual) showToast('Error de red al consultar la nube.', 'warn');
+        return { ok: false, error: err?.message || 'network' };
+      } finally {
+        _cloudPullInFlight = false;
+        if (refBtn) refBtn.classList.remove('opacity-60');
+      }
+    };
+
     window.loadFromGoogleSheets = async function() {
       if (!gsConfig || !gsConfig.url) {
-        showToast('Primero pega y guarda tu URL de Google Apps Script', 'error');
+        showToast('Primero configura la URL de Google Apps Script en Zona Crítica', 'error');
         return;
       }
       try {
@@ -5158,23 +5255,27 @@
         if (json && json.ok && json.state) {
           requireConfirm({
             title: 'Cargar datos desde Google Sheets',
-            message: `Se encontraron ${(json.state.socios || []).length} socios y ${(json.state.gastos || []).length} gastos en tu Google Sheet. ¿Deseas cargar estos datos en la app?`,
+            message: `Se encontraron ${(json.state.socios || []).length} socios y ${(json.state.gastos || []).length} gastos (versión nube v${Number(json.stateVersion || json.state.stateVersion || 1)}). ¿Deseas cargar estos datos en la app?`,
             confirmLabel: 'Sí, cargar desde Google Sheets',
             tone: 'emerald',
             force: true,
             onConfirm: () => {
               state = sanitizeDataConsistency(json.state);
+              state.stateVersion = Number(json.stateVersion || json.state.stateVersion || 1);
               if (typeof state.confirmEnabled !== 'boolean') state.confirmEnabled = true;
               if (!state.camposSocio) state.camposSocio = [];
+              gsConfig.pendingSync = 0;
+              gsConfig.lastPull = new Date().toLocaleString('es-PE');
               try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+              saveGsConfig();
               closeModal();
               updateGsBadge();
-    refreshAll();
+              refreshAll();
               showToast('Datos cargados desde Google Sheets');
             }
           });
-        } else if (json && json.ok && !json.hasData) {
-          showToast('Tu Google Sheet está vacío aún. Pulsa "Subir / Inicializar Google Sheet" primero.', 'warn');
+        } else if (json && json.ok && !json.state) {
+          showToast('Tu Google Sheet está vacío aún. Desbloquea la Zona Crítica y pulsa "Subir / Inicializar Google Sheet" primero.', 'warn');
         } else {
           showToast('Error al cargar: ' + (json?.error || 'Respuesta inválida'), 'error');
         }
@@ -5183,80 +5284,255 @@
       }
     };
 
+    window.openSensitiveZoneUnlockModal_ = function() {
+      const u = getCurrentUser();
+      if (!u || u.rol !== 'DESARROLLADOR') {
+        showToast('Solo el Desarrollador puede desbloquear la Zona Crítica.', 'error');
+        return;
+      }
+      const isOnlineWithSess = !!(gsConfig && gsConfig.url && serverSessionToken && (typeof navigator === 'undefined' || navigator.onLine !== false));
+      openModal('🔐 Desbloquear Zona Crítica (Solo Desarrollador)', `
+        <form id="form-unlock-sensitive" class="space-y-4 text-xs">
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1">
+            <div class="font-extrabold">Protección contra cambios accidentales</div>
+            <p>Aquí se ocultan la <strong>URL de Apps Script</strong>, la <strong>Clave API (API_SECRET)</strong>, el enlace directo a <strong>Google Sheets BD</strong>, <strong>Importar JSON</strong> y <strong>Restablecer Excel Base</strong>. El acceso se bloquea automáticamente tras 5 minutos.</p>
+          </div>
+          <div>
+            <label for="unlock-dev-password" class="font-bold text-slate-700 block mb-1">${isOnlineWithSess ? 'Contraseña de tu cuenta de Desarrollador (verificada en SISTEMA_USUARIOS)' : 'Clave de Seguridad (API_SECRET o Clave de Transparencia)'}</label>
+            <input id="unlock-dev-password" type="password" required autocomplete="current-password" placeholder="Ingresa tu clave de seguridad" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono text-sm" />
+          </div>
+          <div>
+            <label for="unlock-confirm-word" class="font-bold text-slate-700 block mb-1">Escribe <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rose-700">DESBLOQUEAR</code> para confirmar</label>
+            <input id="unlock-confirm-word" type="text" required autocomplete="off" placeholder="DESBLOQUEAR" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono text-xs uppercase" />
+          </div>
+          <div id="unlock-sensitive-err" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-semibold text-[11px]"></div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" onclick="openDatabaseModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold">Cancelar</button>
+            <button id="btn-submit-unlock-sensitive" type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold">Desbloquear Zona Crítica</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('form-unlock-sensitive').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const errBox = document.getElementById('unlock-sensitive-err');
+        const setErr = (m) => { if (errBox) { errBox.textContent = m; errBox.classList.toggle('hidden', !m); } };
+        const pw = (document.getElementById('unlock-dev-password')?.value || '').trim();
+        const word = (document.getElementById('unlock-confirm-word')?.value || '').trim().toUpperCase();
+        if (word !== 'DESBLOQUEAR') {
+          setErr('Debes escribir exactamente DESBLOQUEAR.');
+          return;
+        }
+        const btn = document.getElementById('btn-submit-unlock-sensitive');
+        if (btn) { btn.disabled = true; btn.textContent = 'Verificando...'; }
+        setErr('');
+        try {
+          if (isOnlineWithSess) {
+            const resp = await fetch(gsConfig.url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                action: 'auth_verify_password',
+                sessionToken: serverSessionToken,
+                password: pw
+              })
+            });
+            const data = await resp.json();
+            if (!data || !data.ok) {
+              setErr((data && data.error) || 'Contraseña incorrecta.');
+              return;
+            }
+          } else {
+            const tcfg = ensureTransparencyConfig(state);
+            const expected = String((gsConfig && gsConfig.apiToken) || (tcfg && tcfg.clave) || '').trim();
+            if (!expected || pw.toUpperCase() !== expected.toUpperCase()) {
+              setErr('Clave de seguridad incorrecta.');
+              return;
+            }
+          }
+          _sensitiveZoneUnlockedUntil = Date.now() + 5 * 60 * 1000;
+          appendAuditLog('ZONA_CRITICA_DESBLOQUEO', 'CONFIG', 'Desbloqueo temporal (5 min) de Zona Crítica y credenciales técnicas', 0);
+          openDatabaseModal();
+          showToast('Zona Crítica desbloqueada por 5 minutos', 'info');
+        } catch (err) {
+          setErr('Error de conexión al verificar la clave.');
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = 'Desbloquear Zona Crítica'; }
+        }
+      });
+    };
+
+    window.openProtectedResetExcelModal_ = function() {
+      if (!isSensitiveZoneUnlocked_()) {
+        showToast('Debes desbloquear primero la Zona Crítica con clave.', 'error');
+        return;
+      }
+      openModal('⚠️ Restablecer Datos al Excel Base (Acción Irreversible)', `
+        <form id="form-protected-reset-excel" class="space-y-4 text-xs">
+          <div class="p-3.5 rounded-xl bg-rose-50 border-2 border-rose-300 text-rose-950 space-y-1.5">
+            <div class="font-extrabold">¡Atención! Acción de alto riesgo</div>
+            <p>Esto descartará los pagos, gastos y cambios guardados en este navegador y restaurará exactamente la base inicial de <strong>FINALIZADO (1).xlsm</strong>.</p>
+          </div>
+          <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+            <input id="reset-also-cloud" type="checkbox" class="mt-0.5 rounded text-rose-600" />
+            <div>
+              <div class="font-bold text-slate-900">También sobrescribir la base en Google Sheets (no recomendado)</div>
+              <div class="text-[11px] text-slate-500">Por defecto solo se restablece este navegador y <strong>NO se borra Google Sheets</strong> para evitar pérdidas accidentales.</div>
+            </div>
+          </label>
+          <div>
+            <label for="reset-confirm-phrase" class="font-bold text-slate-700 block mb-1">Escribe exactamente <code class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">RESTABLECER EXCEL</code></label>
+            <input id="reset-confirm-phrase" type="text" required autocomplete="off" placeholder="RESTABLECER EXCEL" class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white font-mono text-xs uppercase" />
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="openDatabaseModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold">Confirmar Restablecimiento</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('form-protected-reset-excel').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const phrase = (document.getElementById('reset-confirm-phrase')?.value || '').trim().toUpperCase();
+        if (phrase !== 'RESTABLECER EXCEL') {
+          showToast('Debes escribir exactamente RESTABLECER EXCEL', 'error');
+          return;
+        }
+        const alsoCloud = !!document.getElementById('reset-also-cloud')?.checked;
+        const prevVer = Number(state.stateVersion || 1);
+        state = JSON.parse(JSON.stringify(INITIAL_DATA));
+        state.confirmEnabled = true;
+        state.stateVersion = alsoCloud ? (prevVer + 1) : 1;
+        activeSheet = null;
+        expandedSocios.clear();
+        if (alsoCloud) {
+          saveState();
+        } else {
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          gsConfig.pendingSync = 0;
+          saveGsConfig();
+        }
+        closeModal();
+        closeSheetView();
+        updateGsBadge();
+        refreshAll();
+        showToast(alsoCloud ? 'Base restablecida localmente y enviada a Google Sheets' : 'Datos restablecidos SOLO en este navegador (Google Sheets intacto)', 'info');
+      });
+    };
+
     function openDatabaseModal() {
       const { saldo, totalDeuda } = calcGlobalTotals(true);
-      openModal('Base de Datos en Google Sheets (Apps Script) y Exportación', `
+      const unlocked = isSensitiveZoneUnlocked_();
+      const u = getCurrentUser();
+      const isDev = !!(u && u.rol === 'DESARROLLADOR');
+      openModal('Base de Datos en Google Sheets y Sincronización', `
         <div class="space-y-4">
-          <!-- Google Sheets Apps Script Section -->
+          <!-- Safe Sync Status & Operations -->
           <div class="p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/50 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <p class="text-xs font-extrabold text-emerald-900 flex items-center gap-1.5">
-                <i data-lucide="sheet" class="w-4 h-4"></i> Conexión en Tiempo Real con Google Sheets (Apps Script)
+                <i data-lucide="sheet" class="w-4 h-4"></i> Sincronización Multiusuario con Google Sheets
               </p>
               <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${gsConfig.url ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">
-                ${gsConfig.url ? 'Conectado' + (gsConfig.lastSync ? ' · ' + gsConfig.lastSync : '') : 'Sin configurar'}
+                ${gsConfig.url ? 'Conectado · v' + Number(state.stateVersion || 1) : 'Sin configurar'}
               </span>
             </div>
-            <p class="text-[11px] text-slate-600">Conecta tu propia hoja de Google Sheets mediante Apps Script. Cada vez que confirmes un pago, gasto o nuevo socio/campo, se actualizarán automáticamente las pestañas resumen (<strong>USUARIOS_SOCIOS</strong>, <strong>GASTOS</strong>, <strong>INGRESOS</strong>, <strong>TICKETS_EMITIDOS</strong>, <strong>HISTORIAL_PAGOS</strong>) y las <strong>10 hojas detalladas mes a mes</strong> (<code>DET_CTPEA25</code>, <code>DET_CTPEA80</code>, <code>DET_CM2022–2025</code>, <code>DET_PPR</code>, <code>DET_PPC</code>, <code>DET_CPISTA</code>, <code>DET_CM2026</code> y <code>AUDIT_LOG</code>).</p>
-            <div class="space-y-2">
-              <label class="text-[11px] font-bold text-slate-700 block">URL de la Aplicación Web de Google Apps Script (/exec)</label>
-              <div class="flex flex-wrap gap-2">
-                <input id="gs-url-input" type="url" value="${escapeHtml(gsConfig.url || '')}" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="flex-1 min-w-[220px] px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white font-mono" />
-                <button type="button" onclick="saveAndTestGsUrl()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">Guardar y Probar</button>
+            <p class="text-[11px] text-slate-600">Cada pago, gasto o cambio confirmado se guarda en <strong>Google Sheets</strong> y se descarga automáticamente en los demás dispositivos (Directiva y Socios) al ingresar o pulsar <strong>Actualizar</strong>.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+              <div class="px-3 py-2 rounded-xl bg-white border border-emerald-200/80">
+                <span class="text-slate-500">Última subida a nube:</span> <strong class="text-slate-800">${escapeHtml(gsConfig.lastSync || 'Aún sin subir en este equipo')}</strong>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                <div>
-                  <label class="text-[11px] font-bold text-slate-700 block mb-1">Clave API de Seguridad (API_SECRET, opcional)</label>
-                  <input id="gs-token-input" type="password" value="${escapeHtml(gsConfig.apiToken || '')}" onchange="gsConfig.apiToken = this.value.trim(); saveGsConfig();" placeholder="Configúrala igual en Apps Script" class="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-mono" />
-                </div>
-                <div class="flex items-end pb-1">
-                  <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                    <input id="gs-autosync-chk" type="checkbox" ${gsConfig.autoSync ? 'checked' : ''} onchange="gsConfig.autoSync = this.checked; saveGsConfig();" class="rounded text-emerald-600" />
-                    <span>Auto-sincronizar al confirmar cambios</span>
-                  </label>
-                </div>
+              <div class="px-3 py-2 rounded-xl bg-white border border-emerald-200/80">
+                <span class="text-slate-500">Última descarga desde nube:</span> <strong class="text-slate-800">${escapeHtml(gsConfig.lastPull || 'Reciente')}</strong>
               </div>
             </div>
-            <div class="flex flex-wrap gap-2 pt-1">
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <button type="button" onclick="pullFromGoogleSheetsAuto_({ manual: true, force: true })" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i> Actualizar desde Nube
+              </button>
               <button type="button" onclick="syncToGoogleSheets(false)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
-                <i data-lucide="cloud-upload" class="w-4 h-4"></i> Subir / Inicializar Google Sheet
-              </button>
-              <button type="button" onclick="loadFromGoogleSheets()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-800 text-xs font-bold transition">
-                <i data-lucide="cloud-download" class="w-4 h-4"></i> Cargar desde Google Sheet
-              </button>
-              <a href="https://docs.google.com/spreadsheets/d/1vhaVuhmwveSPlQdPg14PE_7tIoN7FAl0qgeXB8awo5Q/edit" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
-                <i data-lucide="external-link" class="w-4 h-4"></i> Abrir Google Sheet BD
-              </a>
-              <button type="button" onclick="clearHeavyLocalCache()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-bold transition">
-                <i data-lucide="sparkles" class="w-4 h-4"></i> Modo Ligero (Limpiar caché local)
+                <i data-lucide="cloud-upload" class="w-4 h-4"></i> Sincronizar Cambios Ahora
               </button>
               <button type="button" onclick="openAuditLogModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
                 <i data-lucide="shield-alert" class="w-4 h-4"></i> Bitácora Auditoría (${(state.auditLog || []).length})
               </button>
             </div>
-
-            <p class="text-[11px] text-emerald-800 bg-white/80 border border-emerald-200 rounded-xl px-3 py-2">Cuando despliegues el archivo <strong>Code.gs</strong> en tu Google Sheet, pega aquí arriba la URL terminada en <code>/exec</code> y pulsa <strong>Guardar y Probar</strong>.</p>
           </div>
 
-          <!-- Local Excel CSV & JSON Backup Section -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Safe Read/Export Backups -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <button type="button" onclick="exportSociosCSV()" class="p-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-left space-y-1 transition">
-              <p class="text-xs font-extrabold text-slate-900 flex items-center gap-1.5"><i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i> Exportar Hoja de Usuarios (CSV)</p>
-              <p class="text-[11px] text-slate-500">Descarga ${state.socios.length} socios, lotes, campos personalizados y deudas (${fmtMoney(totalDeuda)}).</p>
+              <p class="text-xs font-extrabold text-slate-900 flex items-center gap-1.5"><i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i> Exportar Socios (CSV)</p>
+              <p class="text-[11px] text-slate-500">${state.socios.length} socios · Deuda ${fmtMoney(totalDeuda)}.</p>
             </button>
             <button type="button" onclick="exportGastosCSV()" class="p-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-left space-y-1 transition">
-              <p class="text-xs font-extrabold text-slate-900 flex items-center gap-1.5"><i data-lucide="receipt" class="w-4 h-4 text-rose-600"></i> Exportar Hoja de Gastos (CSV)</p>
-              <p class="text-[11px] text-slate-500">Descarga los ${state.gastos.length} egresos · Saldo en caja: ${fmtMoney(saldo)}.</p>
+              <p class="text-xs font-extrabold text-slate-900 flex items-center gap-1.5"><i data-lucide="receipt" class="w-4 h-4 text-rose-600"></i> Exportar Gastos (CSV)</p>
+              <p class="text-[11px] text-slate-500">${state.gastos.length} egresos · Saldo ${fmtMoney(saldo)}.</p>
             </button>
             <button type="button" onclick="document.getElementById('btn-export-json').click()" class="p-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-left space-y-1 transition">
-              <p class="text-xs font-extrabold text-slate-900 flex items-center gap-1.5"><i data-lucide="download" class="w-4 h-4 text-indigo-600"></i> Guardar Respaldo Local (.JSON)</p>
-              <p class="text-[11px] text-slate-500">Copia de seguridad completa con matrices, hojas y comprobantes.</p>
-            </button>
-            <button type="button" onclick="document.getElementById('hidden-json-import').click()" class="p-3 rounded-xl border border-indigo-200 bg-indigo-50/40 hover:bg-indigo-50 text-left space-y-1 transition">
-              <p class="text-xs font-extrabold text-indigo-900 flex items-center gap-1.5"><i data-lucide="upload" class="w-4 h-4 text-indigo-600"></i> Importar Respaldo (.JSON)</p>
-              <p class="text-[11px] text-indigo-700">Restaura una copia local en este navegador.</p>
+              <p class="text-xs font-extrabold text-slate-900 flex items-center gap-1.5"><i data-lucide="download" class="w-4 h-4 text-indigo-600"></i> Respaldo Local (.JSON)</p>
+              <p class="text-[11px] text-slate-500">Copia completa de seguridad.</p>
             </button>
           </div>
+
+          <!-- Hidden & Password-Protected Sensitive / Critical Zone -->
+          ${isDev ? `
+          <div class="p-4 rounded-2xl border-2 ${unlocked ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200 bg-slate-50'} space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <p class="text-xs font-extrabold ${unlocked ? 'text-rose-900' : 'text-slate-800'} flex items-center gap-1.5">
+                  <i data-lucide="${unlocked ? 'unlock' : 'lock'}" class="w-4 h-4"></i> Zona Crítica: Script, Llaves y Restablecimiento
+                </p>
+                <p class="text-[11px] text-slate-500">${unlocked ? 'Desbloqueada temporalmente (se bloqueará automáticamente en 5 min).' : 'Oculta y protegida con clave para evitar cambios o borrados accidentales.'}</p>
+              </div>
+              ${unlocked
+                ? `<button type="button" onclick="lockSensitiveZone_()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">🔒 Bloquear ahora</button>`
+                : `<button id="btn-unlock-sensitive-zone" type="button" onclick="openSensitiveZoneUnlockModal_()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🔐 Desbloquear con Clave</button>`
+              }
+            </div>
+
+            ${unlocked ? `
+            <div id="sensitive-zone-content" class="space-y-3 pt-2 border-t border-rose-200">
+              <div class="space-y-2">
+                <label class="text-[11px] font-bold text-slate-700 block">URL de Google Apps Script (/exec)</label>
+                <div class="flex flex-wrap gap-2">
+                  <input id="gs-url-input" type="password" value="${escapeHtml(gsConfig.url || '')}" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="flex-1 min-w-[200px] px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white font-mono" />
+                  <button type="button" onclick="const i=document.getElementById('gs-url-input'); if(i) i.type=(i.type==='password'?'url':'password');" class="px-2.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700" title="Mostrar/Ocultar URL">👁️</button>
+                  <button type="button" onclick="saveAndTestGsUrl()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">Guardar y Probar</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <div>
+                    <label class="text-[11px] font-bold text-slate-700 block mb-1">Clave API de Seguridad (API_SECRET)</label>
+                    <input id="gs-token-input" type="password" value="${escapeHtml(gsConfig.apiToken || '')}" onchange="gsConfig.apiToken = this.value.trim(); saveGsConfig();" placeholder="Configúrala igual en Apps Script" class="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-mono" />
+                  </div>
+                  <div class="flex items-end pb-1">
+                    <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                      <input id="gs-autosync-chk" type="checkbox" ${gsConfig.autoSync ? 'checked' : ''} onchange="gsConfig.autoSync = this.checked; saveGsConfig();" class="rounded text-emerald-600" />
+                      <span>Auto-sincronizar al confirmar cambios</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-2 pt-1">
+                <a href="https://docs.google.com/spreadsheets/d/1vhaVuhmwveSPlQdPg14PE_7tIoN7FAl0qgeXB8awo5Q/edit" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+                  <i data-lucide="external-link" class="w-4 h-4"></i> Abrir Google Sheet BD
+                </a>
+                <button type="button" onclick="loadFromGoogleSheets()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-800 text-xs font-bold transition">
+                  <i data-lucide="cloud-download" class="w-4 h-4"></i> Cargar Manual desde Sheets
+                </button>
+                <button type="button" onclick="document.getElementById('hidden-json-import').click()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-900 text-xs font-bold transition">
+                  <i data-lucide="upload" class="w-4 h-4"></i> Importar Respaldo (.JSON)
+                </button>
+                <button type="button" onclick="clearHeavyLocalCache()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-bold transition">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i> Modo Ligero (Caché)
+                </button>
+                <button id="btn-reset-excel-protected" type="button" onclick="openProtectedResetExcelModal_()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">
+                  <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Restablecer Excel Base
+                </button>
+              </div>
+            </div>
+            ` : ''}
+          </div>
+          ` : ''}
         </div>
       `);
     }
@@ -5440,26 +5716,10 @@
       showToast('Respaldo JSON descargado');
     });
 
-    document.getElementById('btn-reset-data').addEventListener('click', () => {
-      requireConfirm({
-        title: '¿Restablecer todos los datos al Excel original?',
-        message: 'Se descartarán los cambios guardados en este navegador y se volverá exactamente a los datos conciliados de FINALIZADO (1).xlsm.',
-        confirmLabel: 'Sí, restablecer Excel',
-        tone: 'rose',
-        force: true,
-        onConfirm: () => {
-          state = JSON.parse(JSON.stringify(INITIAL_DATA));
-          state.confirmEnabled = true;
-          activeSheet = null;
-          expandedSocios.clear();
-          saveState();
-          closeSheetView();
-          updateGsBadge();
-    refreshAll();
-          showToast('Datos restablecidos al estado original del Excel', 'info');
-        }
-      });
-    });
+    const _legacyResetBtn = document.getElementById('btn-reset-data');
+    if (_legacyResetBtn) {
+      _legacyResetBtn.addEventListener('click', () => openProtectedResetExcelModal_());
+    }
 
 
     // ==================== V11: TICKETS SEGUROS ANTI-FALSIFICACIÓN Y SUBSANACIÓN DJ ====================
@@ -6459,6 +6719,7 @@
     function updateGastosSubsanarBar() {
       const bar = document.getElementById('gastos-subsanar-bar');
       if (!bar) return;
+      if (isReadOnlyRole()) { bar.classList.add('hidden'); return; }
       const count = selectedGastosForDj.size;
       if (!count) { bar.classList.add('hidden'); return; }
       let sum = 0;
@@ -6472,6 +6733,7 @@
     }
 
     window.openSubsanacionDjFromSelected = function() {
+      if (!guardWrite('Subsanar gastos con Declaración Jurada', 'dj')) return;
       if (!selectedGastosForDj.size) { showToast('Selecciona al menos un gasto para subsanar', 'error'); return; }
       const picked = [];
       selectedGastosForDj.forEach(id => {
@@ -7858,20 +8120,59 @@
             <p class="text-sm font-extrabold mt-2 ${totalDeb <= 0 ? 'text-emerald-700' : 'text-amber-700'}">${totalDeb <= 0 ? '✅ Socio al día (Hábil)' : '⚠️ Con cuotas pendientes'}</p>
           </div>
         </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 overflow-x-auto">
-          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Detalle por Lote y Concepto</h3>
-          <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-slate-50 text-slate-600 text-[10px] uppercase"><tr><th class="py-2 px-2">Lote</th><th class="py-2 px-2">Concepto</th><th class="py-2 px-2 text-right">Pagado</th><th class="py-2 px-2 text-right">Pendiente</th><th class="py-2 px-2">Estado</th></tr></thead>
-            <tbody class="divide-y divide-slate-100">
-              ${conceptRows.map(r => `<tr>
-                <td class="py-2 px-2 font-mono font-bold">${escapeHtml(r.lote)}</td>
-                <td class="py-2 px-2">${escapeHtml(r.concepto)}</td>
-                <td class="py-2 px-2 text-right font-mono text-emerald-700">${fmtMoney(r.pag)}</td>
-                <td class="py-2 px-2 text-right font-mono font-bold ${r.deb > 0 ? 'text-rose-700' : 'text-slate-500'}">${fmtMoney(r.deb)}</td>
-                <td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.deb <= 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${r.deb <= 0 ? 'Cancelado' : 'Pendiente'}</span></td>
-              </tr>`).join('')}
-            </tbody>
-          </table>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-slate-900">Desglose Detallado de Aportes, Cuotas y Deudas por Lote</h3>
+            <span class="text-[11px] text-slate-500">Incluye meses, faenas y cuotas pendientes exactas</span>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            ${lotes.map(l => {
+              const a25 = calcLoteAporte25(l), d25l = calcLoteDeuda25(l);
+              const a80 = calcLoteAporte80(l), d80l = calcLoteDeuda80(l);
+              const miss25 = getMissing25List(l);
+              const miss80 = getMissing80List(l);
+              const conceptLabels = getConceptLabelsMap();
+              const itemsHtml = Object.entries(conceptLabels).map(([ck, label]) => {
+                const pag = Number((l.aportes && l.aportes[ck]) || 0);
+                const deb = Number((l.deudas && l.deudas[ck]) || 0);
+                if (pag <= 0 && deb <= 0) return '';
+                const pct = (pag + deb) > 0 ? Math.round((pag / (pag + deb)) * 100) : 100;
+                const miss = getMissingConceptItems(l, ck);
+                const missBadge = deb > 0 && miss.length
+                  ? `<div class="text-[10px] text-rose-700 font-semibold mt-0.5">Faltan: ${miss.map(m => m.partial ? `${m.label} (S/ ${m.falta})` : m.label).join(', ')}</div>`
+                  : '';
+                return `
+                  <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0 text-xs">
+                    <div class="min-w-0">
+                      <div class="text-slate-800 font-semibold">${escapeHtml(label)}</div>
+                      ${missBadge}
+                    </div>
+                    <div class="flex items-center gap-2.5 shrink-0 font-mono text-[11px]">
+                      <span class="text-emerald-700 font-semibold">Pagó: ${fmtMoney(pag)}</span>
+                      <span class="${deb > 0 ? 'text-rose-700 font-bold' : 'text-slate-400'}">Debe: ${fmtMoney(deb)}</span>
+                      <span class="w-9 text-right text-[10px] font-bold ${pct === 100 ? 'text-emerald-600' : 'text-amber-600'}">${pct}%</span>
+                    </div>
+                  </div>`;
+              }).join('');
+              const miss2580Line = (miss25.length || miss80.length) ? `
+                <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-800 space-y-0.5">
+                  ${miss25.length ? `<div><strong>Cuotas S/ 25 faltantes:</strong> ${miss25.map(x => x.label).join(', ')} (${fmtMoney(d25l)})</div>` : ''}
+                  ${miss80.length ? `<div><strong>Faenas S/ 80 faltantes:</strong> ${miss80.map(x => x.label).join(', ')} (${fmtMoney(d80l)})</div>` : ''}
+                </div>` : '<div class="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 font-semibold">✓ Al día en Cuotas S/ 25 y Faenas S/ 80</div>';
+              return `
+                <div class="bg-slate-50/60 rounded-xl border border-slate-200 p-3.5 space-y-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                    <span class="text-xs font-extrabold text-slate-900">Lote Mz ${escapeHtml(l.mz)} Lt ${escapeHtml(l.lt)}</span>
+                    <div class="text-[11px] flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-semibold text-slate-700">S/25: ${fmtMoney(a25)}</span>
+                      <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-semibold text-slate-700">Faenas: ${fmtMoney(a80)}</span>
+                    </div>
+                  </div>
+                  ${miss2580Line}
+                  <div>${itemsHtml || '<p class="text-xs text-slate-400">Sin movimientos registrados en este lote.</p>'}</div>
+                </div>`;
+            }).join('')}
+          </div>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -7942,8 +8243,9 @@
             <div>
               <label class="font-bold text-slate-700 block mb-1">Clave vigente de Transparencia</label>
               <div class="flex gap-2">
-                <input id="tr-cfg-clave" type="text" required minlength="4" value="${escapeHtml(cfg.clave || '')}" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 font-mono text-sm uppercase" />
-                <button type="button" onclick="document.getElementById('tr-cfg-clave').value='LOMAS-'+Math.floor(1000+Math.random()*9000)" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold whitespace-nowrap">Rotar clave</button>
+                <input id="tr-cfg-clave" type="password" required minlength="4" value="${escapeHtml(cfg.clave || '')}" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 font-mono text-sm uppercase" />
+                <button type="button" onclick="const i=document.getElementById('tr-cfg-clave'); if(i) i.type=(i.type==='password'?'text':'password');" class="px-2.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-bold" title="Mostrar/Ocultar clave">👁️</button>
+                <button type="button" onclick="const i=document.getElementById('tr-cfg-clave'); if(i){ i.value='LOMAS-'+Math.floor(1000+Math.random()*9000); i.type='text'; }" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold whitespace-nowrap">Rotar clave</button>
               </div>
               <p class="text-[10px] text-slate-500 mt-1">Última actualización: ${escapeHtml(cfg.updatedAt || '—')} por <strong>${escapeHtml(cfg.updatedBy || '—')}</strong></p>
             </div>
@@ -7959,7 +8261,7 @@
               <input id="tr-cfg-vista-detallada" type="checkbox" ${cfg.vistaDetalladaAprobada ? 'checked' : ''} class="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500" />
               <div class="space-y-0.5">
                 <div class="font-extrabold text-slate-900">Aprobar Vista Detallada de Tablas (igual que Tesorero / Presidente / Supervisor · Solo Lectura)</div>
-                <p class="text-[11px] text-slate-600 leading-relaxed">Si activas esta aprobación, los socios verán todas las tablas a detalle (<strong>Inicio y Hojas, Balance, Socios y Deudas, Gastos y Comprobantes, Transparencia y Mi Cuenta</strong>) en modo <strong>estricto de Solo Lectura</strong>. Se ocultan y bloquean automáticamente la <strong>Emisión de Recibos/Tickets</strong>, <strong>Declaraciones Juradas</strong>, <strong>Arqueo de Caja</strong> y todo botón de edición o ejecución.</p>
+                <p class="text-[11px] text-slate-600 leading-relaxed">Si activas esta aprobación, los socios verán todas las tablas a detalle (<strong>Inicio y Hojas, Balance, Socios y Deudas, Transparencia y Mi Cuenta</strong>) en modo <strong>estricto de Solo Lectura</strong>. Se ocultan y bloquean automáticamente la <strong>Emisión de Recibos/Tickets</strong>, <strong>Declaraciones Juradas</strong>, <strong>Arqueo de Caja</strong> y todo botón de edición o ejecución.</p>
               </div>
             </label>
           </div>
@@ -8197,7 +8499,7 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'admin_list_users',
-            token: gsConfig.token || '',
+            token: gsConfig.apiToken || '',
             sessionToken: serverSessionToken || ''
           })
         });
@@ -8563,7 +8865,7 @@
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
               body: JSON.stringify({
                 action: 'admin_save_user',
-                token: gsConfig.token || '',
+                token: gsConfig.apiToken || '',
                 sessionToken: serverSessionToken || '',
                 user: Object.assign({}, rec, { newPassword })
               })
@@ -9092,13 +9394,15 @@
             sessionStorage.setItem(SERVER_SESSION_TOKEN_KEY, serverSessionToken);
             localStorage.removeItem(TRANSP_GUEST_KEY);
           } catch (e) {}
-          appendAuditLog('LOGIN_STAFF_OTP', data.user.username, `Ingreso verificado por OTP al correo (${data.user.rol})`, 0);
-          saveState();
           hideAuthGate();
           closeModal();
           applyRoleUI();
           refreshAll();
           showToast(`Bienvenido, ${data.user.nombre}`);
+          // Descargar primero la última versión de Google Sheets para evitar pisar cambios de otros equipos
+          pullFromGoogleSheetsAuto_({ force: Number(gsConfig.pendingSync || 0) === 0 }).finally(() => {
+            appendAuditLog('LOGIN_STAFF_OTP', data.user.username, `Ingreso verificado por OTP al correo (${data.user.rol})`, 0);
+          });
         } catch (err) {
           setStatus('Error de conexión al verificar el código OTP.', true);
         } finally {
@@ -9243,6 +9547,7 @@
         if (canViewTab('micuenta')) switchTab('micuenta');
         refreshAll();
         showToast(`Bienvenido(a), ${nombres} — Modo Transparencia activo`);
+        pullFromGoogleSheetsAuto_({ force: false });
       });
     }
 
@@ -9293,6 +9598,23 @@
 
     updateGsBadge();
     refreshAll();
+
+    // Sincronización automática desde la nube al iniciar, al volver a la pestaña y cada 60 s
+    setTimeout(() => {
+      if (typeof pullFromGoogleSheetsAuto_ === 'function') {
+        pullFromGoogleSheetsAuto_({ force: false });
+      }
+    }, 350);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && typeof pullFromGoogleSheetsAuto_ === 'function') {
+        pullFromGoogleSheetsAuto_({ force: false });
+      }
+    });
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && typeof pullFromGoogleSheetsAuto_ === 'function') {
+        pullFromGoogleSheetsAuto_({ force: false });
+      }
+    }, 60000);
   </script>
 </body>
 </html>
